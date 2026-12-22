@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ground checks</title>
+<style>body{font:16px/1.6 system-ui;background:#131d1d;color:#f3ecdc;padding:20px;max-width:760px;margin:auto}.bad{color:#ff9b85;font-weight:700}</style></head>
+<body><h1>Ground checks</h1><p id="sum"></p><ol id="out"></ol>
+<script type="module">
+// Checks for engine.js, using a made-up week. Open this on a local server; every line should say ok.
+import * as E from './engine.js';
+let n = 0, bad = 0;
+const is = (what, got, want) => { n++; const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; const li = document.createElement('li'); li.className = ok ? '' : 'bad'; li.textContent = (ok ? 'ok  ' : 'NOT OK  ') + what + (ok ? '' : ': got ' + JSON.stringify(got) + ', wanted ' + JSON.stringify(want)); document.getElementById('out').append(li); };
+
+const plan = { from: '2030-01-01', to: '2030-02-03',   // a Tuesday to a Sunday
+  habit: { name: 'Stretch', unit: 'minute', block: 'am', steps: [1, 2, 5] }, study: { want: 6, low: 4, from: '2030-01-07' },
+  blocks: [
+    { id: 'am', kind: 'routine', label: 'Morning', days: [0, 1, 2, 3, 4, 5, 6], from: '07:00', to: '08:00', steps: ['Tea', { habit: true }, { text: 'Plants', days: [0] }] },
+    { id: 'read', kind: 'study', label: 'Study', days: [0, 2], from: '09:00', to: '11:00' },
+    { id: 'shift', kind: 'work', label: 'Work', days: [4], from: '12:00', to: '18:00', leave: '11:30', home: '18:30', auto: true },
+    { id: 'lab', kind: 'school', label: 'Lab', days: [3], from: '10:00', to: '16:00', auto: true, inner: { max: 3 } },
+    { id: 'paint', kind: 'hobbies', label: 'Painting', days: [0], from: '17:00', to: '20:00', bedrock: false }],
+  once: [{ id: 'trip', kind: 'free', label: 'Trip', date: '2030-01-05', from: '09:00', to: '17:00' }], off: [{ id: 'read', date: '2030-01-09' }] };
+const S0 = { ...E.empty(), plan }, at = (date, t) => ({ date, m: E.mins(t) });
+let c = 0; const log = (s, date, key, amt, extra = {}) => ({ ...s, log: [...s.log, { id: String(++c).padStart(6, '0'), date, key, amt, ...extra }] });
+const one = (s, date, key) => E.blocksOn(s, date).find(o => o.key === key), keys = (s, d) => E.blocksOn(s, d).map(o => o.key);
+
+is('a week starts on Monday', E.weekStart('2030-01-06'), '2029-12-31');
+is('adding days crosses a month', E.add('2030-01-31', 1), '2030-02-01');
+is('adding days crosses the clock change', E.add('2030-03-09', 2), '2030-03-11');
+is('times read plainly', [E.clock(450), E.clock(960), E.lasts(195), E.lasts(45), E.quarters(14.25), E.quarters(6)], ['7:30', '4', '3¼ h', '45 min', '14¼', '6']);
+is('a good plan has no problems', E.planProblems(plan), []);
+is('a bad time is caught', E.planProblems({ ...plan, blocks: [{ id: 'x', kind: 'work', label: 'X', days: [1], from: '10:00', to: '09:00' }] }).length, 1);
+is('something else entirely is caught', E.planProblems(null).length, 1);
+
+is('Monday, in order', keys(S0, '2030-01-07'), ['am', 'read', 'paint']);
+is('a day off drops the block', keys(S0, '2030-01-09'), ['am']);
+is('one-offs show up', keys(S0, '2030-01-05'), ['am', 'trip']);
+is('nothing outside the plan', keys(S0, '2030-02-04'), []);
+
+is('not started', E.status(S0, one(S0, '2030-01-07', 'read'), at('2030-01-07', '08:30')).s, 'later');
+is('halfway through', E.status(S0, one(S0, '2030-01-07', 'read'), at('2030-01-07', '10:00')), { s: 'now', amt: .5 });
+is('ended without an answer: ask, never assume', E.status(S0, one(S0, '2030-01-07', 'read'), at('2030-01-07', '11:00')).s, 'ask');
+is('work counts itself', E.status(S0, one(S0, '2030-01-04', 'shift'), at('2030-01-05', '08:00')).s, 'done');
+let s = log(S0, '2030-01-07', 'read', 0, { why: 'Too tired' });
+is('a skip is grass', E.status(s, one(s, '2030-01-07', 'read'), at('2030-01-08', '08:00')), { s: 'grass', amt: 0, why: 'Too tired' });
+is('the newest answer wins', E.status(log(s, '2030-01-07', 'read', .5), one(s, '2030-01-07', 'read'), at('2030-01-08', '08:00')).amt, .5);
+is('a cleared answer asks again', E.status(log(s, '2030-01-07', 'read', null), one(s, '2030-01-07', 'read'), at('2030-01-08', '08:00')).s, 'ask');
+
+is('Now: in a block', E.nowView(S0, at('2030-01-07', '09:30')).cur.key, 'read');
+is('Now: between blocks, asks about the last one', [E.nowView(S0, at('2030-01-07', '11:30')).mode, E.nowView(S0, at('2030-01-07', '11:30')).ask.key], ['open', 'read']);
+is('Now: late at night is chillin', E.nowView(S0, at('2030-01-07', '23:00')).mode, 'chillin');
+is('Now: before and after the plan', [E.nowView(S0, at('2029-12-31', '09:00')).mode, E.nowView(S0, at('2030-02-04', '09:00')).mode], ['before', 'after']);
+s = log(log(log(S0, '2030-01-07', 'am', 1), '2030-01-07', 'read', 1), '2030-01-07', 'paint', 1);
+is('Now: everything answered early is chillin', E.nowView(s, at('2030-01-07', '17:30')).mode, 'chillin');
+
+const rough = { ...S0, rough: { '2030-01-07': true } };
+is('a rough week lets go of what isn’t bedrock', E.blocksOn(rough, '2030-01-07').filter(o => o.dropped).map(o => o.key), ['paint']);
+is('and never asks about it', E.unanswered(rough, '2030-01-07', at('2030-01-08', '08:00')).map(o => o.key), ['am', 'read']);
+
+s = log(log(S0, '2030-01-07', 'read', .5), '2030-01-10', 'lab', 1, { inner: 1.5 });
+is('study hours: half a block plus the gaps', E.studyHours(s, '2030-01-07', at('2030-01-14', '08:00')), 2.5);
+is('two low weeks in a row is thin', E.studyCheck(s, at('2030-01-21', '08:00')).thin, true);
+is('one low week isn’t', E.studyCheck(s, at('2030-01-14', '08:00')).thin, false);
+
+is('the checklist follows the day', [E.stepsFor(S0, one(S0, '2030-01-07', 'am'), at('2030-01-07', '07:00')).map(x => x.text), E.stepsFor(S0, one(S0, '2030-01-08', 'am'), at('2030-01-08', '07:00')).length], [['Tea', 'Stretch, 1 minute', 'Plants'], 2]);
+s = S0; for (let i = 0; i < 9; i++) s = log(s, E.add('2030-01-01', i), 'am', 1);
+is('nine good mornings isn’t enough', E.habitView(s, at('2030-01-09', '09:00')).ready, false);
+s = { ...s, ticks: { '2030-01-10|am': ['habit'] } };
+is('the tenth is, even as a single tick', [E.habitView(s, at('2030-01-10', '09:00')).count, E.habitView(s, at('2030-01-10', '09:00')).ready], [10, true]);
+is('stepping up starts the count over', E.habitView({ ...s, habit: { level: 1, since: '2030-01-11' } }, at('2030-01-11', '09:00')), { ...E.habitView({ ...s, habit: { level: 1, since: '2030-01-11' } }, at('2030-01-11', '09:00')), size: 2, count: 0, ready: false });
+
+const skip = (why, k = 3) => { let x = S0; for (let i = 0; i < k; i++) x = log(x, E.add('2030-01-07', i * 7), 'paint', 0, { why }); return x; };
+is('two skips: say nothing', E.suggestions(skip('Too tired', 2), at('2030-01-22', '09:00')).length, 0);
+is('three tired skips: half as long', E.suggestions(skip('Too tired'), at('2030-01-22', '09:00')).map(t => [t.block, t.next.from, t.next.to]), [['paint', '17:00', '18:30']]);
+const moved = E.suggestions(skip('Wrong time of day'), at('2030-01-22', '09:00'))[0];
+is('three wrong-time skips: same length, nearest free time', [moved.next.from, moved.next.to], ['16:15', '19:15']);
+is('work is never suggested away', E.suggestions(log(log(log(S0, '2030-01-04', 'shift', 0), '2030-01-11', 'shift', 0), '2030-01-18', 'shift', 0), at('2030-01-22', '09:00')).length, 0);
+const took = { ...skip('Too tired'), changes: [{ id: 'c', block: 'paint', start: '2030-01-23', days: [0], from: '17:00', to: '18:30' }] };
+is('an accepted change starts when it says', [one(took, '2030-01-21', 'paint').min, one(took, '2030-01-28', 'paint').min], [180, 90]);
+is('and gets a fresh chance', E.suggestions(took, at('2030-01-29', '09:00')).length, 0);
+is('leaving it alone is respected', E.suggestions({ ...skip('Too tired'), snooze: { paint: '2030-02-12' } }, at('2030-01-22', '09:00')).length, 0);
+is('travel time counts as busy', E.freeSlot({ ...S0, plan: { ...plan, blocks: [...plan.blocks, { id: 'x', kind: 'chores', label: 'X', days: [4], from: '12:30', to: '13:30' }] } }, { key: 'x', date: '2030-01-04', a: 750 }, 60), 630);
+
+const back = E.merge(log(S0, '2030-01-07', 'am', 1), { plan, log: [{ id: '000000', date: '2030-01-01', key: 'am', amt: 1 }], changes: [], ticks: {} });
+is('a backup adds, never replaces', back.log.length, 2);
+is('loading it twice changes nothing', E.merge(back, { plan, log: back.log }).log.length, 2);
+
+document.getElementById('sum').textContent = bad ? bad + ' of ' + n + ' need a look' : 'All ' + n + ' ok';
+document.title = bad ? 'NOT OK' : 'All ok';
+</script></body></html>

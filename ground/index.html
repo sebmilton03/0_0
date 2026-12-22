@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ground</title>
+<meta name="description" content="Your week as the ground you walk on.">
+<meta name="theme-color" content="#1d3a3d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="ground.css">
+</head>
+<body>
+<!-- The hiker's paint. The light bouncing up from the ground takes the colour of whatever he's standing on. -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<radialGradient id="stone" cx=".38" cy=".18" r=".95"><stop offset="0" stop-color="#fffaf0"/><stop offset=".45" stop-color="#f0e7d5"/><stop offset=".8" stop-color="#d6c9b0"/><stop offset="1" stop-color="#b8aa90"/></radialGradient>
+<linearGradient id="bounce" x1="0" y1="0" x2="0" y2="1"><stop offset=".72" class="lit" stop-opacity="0"/><stop offset="1" class="lit" stop-opacity=".42"/></linearGradient>
+<linearGradient id="pack" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#f27a5f"/><stop offset="1" stop-color="#b8412c"/></linearGradient>
+<linearGradient id="roll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd970"/><stop offset="1" stop-color="#c8952a"/></linearGradient>
+<g id="hk-pack"><path d="M-116-88C-117-102-108-110-94-110H-58V-18H-92C-108-18-116-26-116-40Z" fill="url(#pack)"/><path d="M-117-78C-104-66-78-66-58-72V-110H-94C-108-110-117-102-117-88Z" fill="#f48a70"/><path d="M-112-50H-70V-24H-94C-106-24-112-30-112-40Z" fill="#a83a27" opacity=".6"/><rect x="-116" y="-134" width="66" height="25" rx="12.5" fill="url(#roll)"/><path d="M-98-134V-109M-70-134V-109" stroke="#8a5f14" stroke-width="4"/></g>
+<g id="hk-body"><path d="M-52-5C-74-9-84-36-80-68C-74-114-38-138 8-137C56-136 90-106 94-62C97-30 86-8 62-5C32 0-24 0-52-5Z" fill="url(#stone)"/><path d="M-52-5C-74-9-84-36-80-68C-74-114-38-138 8-137C56-136 90-106 94-62C97-30 86-8 62-5C32 0-24 0-52-5Z" fill="url(#bounce)"/><path d="M-58-112C-40-96-38-52-66-20" fill="none" stroke="#b8412c" stroke-width="10" stroke-linecap="round"/></g>
+</defs></svg>
+<main id="app"></main>
+<dialog id="sheet"></dialog>
+<p id="toast" role="status" hidden></p>
+<script type="module" src="ground.js"></script>
+</body>
+</html>
